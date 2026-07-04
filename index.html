@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+ <head><script>window["__codeletBootstrap__"]=JSON.parse('{"A":"A","B":"20260703-05-6766c4c"}');</script><script src="/_sdk/f432b76fb310b513.telemetry_sdk.js" integrity="sha512-9FJQ55EKmmqhyyik8BhrMVfm0+iYYfb8uOlRsjtkxJMEI97qOVEI4PnHohDjQAtvAep0IOEpdQ64eki0sz62ug=="></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>计时器</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <style>
+        body { font-family: 'DM Sans', sans-serif; }
+        .time-display { font-size: clamp(4rem, 15vw, 10rem); font-variant-numeric: tabular-nums; }
+        .tab-active { border-bottom: 3px solid #1e40af; color: #1e40af; }
+        .overlay { position: fixed; inset: 0; z-index: 999; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #ef4444; }
+        .overlay-text { font-size: clamp(4rem, 20vw, 12rem); color: white; font-weight: 700; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    </style>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js" type="text/javascript"></script>
+  <script src="/_sdk/0179d719c431a79e.data_sdk.js" type="text/javascript" integrity="sha512-OsRvJkI5GkC3MJQcgotQYotpzrMSX415GiKKgvYdxQEEkzD/fdchShO2FMSy0PJr/tiINMXOk5Vl2zAgg6bUiA=="></script>
+  <script src="/_sdk/0b3af1c300e720aa.resizing_sdk.js" type="text/javascript" integrity="sha512-nX1P6oXZmEY5wCI2lUVg3BwKu1cr0yi+ZpXgZ0Yn90vkSwvpmyzBMvOyD6VLJUtBwFI2dSrw1b6OvORxSggw3w=="></script>
+ </head>
+ <body data-template-id="__page-root" class="min-h-screen flex flex-col items-center justify-center p-4">
+  <header class="mb-8 text-center">
+   <h1 data-template-id="app-title" class="canva-text text-2xl font-bold mb-6"></h1>
+   <nav class="flex gap-8 justify-center text-lg font-medium"><button id="tab-stopwatch" class="canva-button pb-2 tab-active" data-template-id="tab-stopwatch" onclick="switchTab('stopwatch')"></button> <button id="tab-timer" class="canva-button pb-2" data-template-id="tab-timer" onclick="switchTab('timer')"></button>
+   </nav>
+  </header>
+  <main class="w-full max-w-2xl text-center"><!-- Stopwatch -->
+   <section id="stopwatch-section">
+    <div id="stopwatch-display" class="time-display font-bold text-gray-800 my-8">
+     00:00:00
+    </div>
+    <div class="flex gap-4 justify-center flex-wrap"><button data-template-id="sw-start" class="canva-button px-6 py-3 rounded-xl text-lg font-semibold" onclick="swToggle()"></button> <button data-template-id="sw-reset" class="canva-button px-6 py-3 rounded-xl text-lg font-semibold" onclick="swReset()"></button>
+    </div>
+   </section><!-- Timer -->
+   <section id="timer-section" class="hidden">
+    <div id="timer-display" class="time-display font-bold text-gray-800 my-8">
+     00:00:00
+    </div>
+    <div id="timer-inputs" class="flex gap-2 justify-center items-center mb-6 flex-wrap"><label class="sr-only" for="t-h">时</label> <input id="t-h" type="number" min="0" max="99" value="0" class="w-16 text-center text-xl p-2 rounded-lg border border-gray-300"> <span class="text-xl">:</span> <label class="sr-only" for="t-m">分</label> <input id="t-m" type="number" min="0" max="59" value="5" class="w-16 text-center text-xl p-2 rounded-lg border border-gray-300"> <span class="text-xl">:</span> <label class="sr-only" for="t-s">秒</label> <input id="t-s" type="number" min="0" max="59" value="0" class="w-16 text-center text-xl p-2 rounded-lg border border-gray-300">
+    </div>
+    <div class="flex gap-4 justify-center flex-wrap"><button data-template-id="tm-start" class="canva-button px-6 py-3 rounded-xl text-lg font-semibold" onclick="tmToggle()"></button> <button data-template-id="tm-reset" class="canva-button px-6 py-3 rounded-xl text-lg font-semibold" onclick="tmReset()"></button>
+    </div>
+   </section>
+  </main><!-- Time's up overlay -->
+  <div id="times-up-overlay" class="overlay hidden">
+   <p data-template-id="times-up-text" class="canva-text overlay-text"></p><button data-template-id="dismiss-btn" class="canva-button mt-8 px-8 py-4 rounded-2xl text-xl font-bold" onclick="dismissOverlay()"></button>
+  </div>
+  <script src="/_sdk/e063511df281944a.editing_sdk.js" integrity="sha512-Xa8p4aPfoMxVnzxQE2WAG0FfoaPLxdjOJMfUZGm1yZosJTYmnNDvgLkJ2EoN0i3zxjeQVAzUMSXNvTKQVqbXyQ=="></script>
+  <script>
+        // Tabs
+        function switchTab(tab) {
+            document.getElementById('stopwatch-section').classList.toggle('hidden', tab !== 'stopwatch');
+            document.getElementById('timer-section').classList.toggle('hidden', tab !== 'timer');
+            document.getElementById('tab-stopwatch').classList.toggle('tab-active', tab === 'stopwatch');
+            document.getElementById('tab-timer').classList.toggle('tab-active', tab === 'timer');
+        }
+
+        // Stopwatch
+        let swInterval = null, swMs = 0, swRunning = false;
+        function swToggle() {
+            if (swRunning) { clearInterval(swInterval); swRunning = false; }
+            else { swRunning = true; swInterval = setInterval(() => { swMs += 10; updateSwDisplay(); }, 10); }
+        }
+        function swReset() { clearInterval(swInterval); swRunning = false; swMs = 0; updateSwDisplay(); }
+        function updateSwDisplay() {
+            const h = String(Math.floor(swMs/3600000)).padStart(2,'0');
+            const m = String(Math.floor((swMs%3600000)/60000)).padStart(2,'0');
+            const s = String(Math.floor((swMs%60000)/1000)).padStart(2,'0');
+            document.getElementById('stopwatch-display').textContent = `${h}:${m}:${s}`;
+        }
+
+        // Timer
+        let tmInterval = null, tmMs = 0, tmRunning = false;
+        function tmToggle() {
+            if (tmRunning) { clearInterval(tmInterval); tmRunning = false; return; }
+            if (tmMs <= 0) {
+                const h = parseInt(document.getElementById('t-h').value)||0;
+                const m = parseInt(document.getElementById('t-m').value)||0;
+                const s = parseInt(document.getElementById('t-s').value)||0;
+                tmMs = (h*3600+m*60+s)*1000;
+                if (tmMs <= 0) return;
+            }
+            tmRunning = true;
+            document.getElementById('timer-inputs').classList.add('hidden');
+            tmInterval = setInterval(() => {
+                tmMs -= 100;
+                if (tmMs <= 0) { tmMs = 0; clearInterval(tmInterval); tmRunning = false; timesUp(); }
+                updateTmDisplay();
+            }, 100);
+        }
+        function tmReset() { clearInterval(tmInterval); tmRunning = false; tmMs = 0; updateTmDisplay(); document.getElementById('timer-inputs').classList.remove('hidden'); }
+        function updateTmDisplay() {
+            const h = String(Math.floor(tmMs/3600000)).padStart(2,'0');
+            const m = String(Math.floor((tmMs%3600000)/60000)).padStart(2,'0');
+            const s = String(Math.floor((tmMs%60000)/1000)).padStart(2,'0');
+            document.getElementById('timer-display').textContent = `${h}:${m}:${s}`;
+        }
+
+        // Times up
+        let audioCtx, oscillator;
+        function timesUp() {
+            document.getElementById('times-up-overlay').classList.remove('hidden');
+            playAlarm();
+        }
+        function playAlarm() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.3;
+            gain.connect(audioCtx.destination);
+            function beep() {
+                oscillator = audioCtx.createOscillator();
+                oscillator.type = 'sine';
+                oscillator.frequency.value = 880;
+                oscillator.connect(gain);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.2);
+                oscillator.onended = () => { if (!document.getElementById('times-up-overlay').classList.contains('hidden')) setTimeout(beep, 400); };
+            }
+            beep();
+        }
+        function dismissOverlay() {
+            document.getElementById('times-up-overlay').classList.add('hidden');
+            if (audioCtx) audioCtx.close();
+            tmReset();
+        }
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a15d253f32b91d95',t:'MTc4MzE1Nzc4NS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
